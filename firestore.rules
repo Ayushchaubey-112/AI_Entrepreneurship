@@ -1,0 +1,169 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidFeatureKey(key) {
+      return key is string
+        && key.size() >= 1
+        && key.size() <= 40
+        && key in ['automation', 'analytics', 'content', 'validation', 'cofounder', 'security'];
+    }
+
+    function isValidPinnedFeatures(listVal) {
+      return listVal is list
+        && listVal.size() <= 6
+        && listVal.hasOnly(['automation', 'analytics', 'content', 'validation', 'cofounder', 'security'])
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 40));
+    }
+
+    // Validation Blueprint for UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'pinnedFeatures', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'pinnedFeatures', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && isValidPinnedFeatures(data.pinnedFeatures)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for WorkspaceItem
+    function isValidWorkspaceItem(data) {
+      return data.keys().hasAll(['ownerId', 'featureKey', 'title', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'featureKey', 'title', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidFeatureKey(data.featureKey)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.notes is string
+        && data.notes.size() <= 500
+        && data.status is string
+        && data.status.size() >= 1
+        && data.status.size() <= 20
+        && data.status in ['active', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId} (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Sync Google profile metadata on sign-in
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']) ||
+          // Action: Pin or unpin features
+          incoming().diff(existing()).affectedKeys().hasOnly(['pinnedFeatures', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: /users/{userId}/workspaceItems/{itemId}
+      match /workspaceItems/{itemId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && existing().ownerId == request.auth.uid;
+
+        // Secure List Query with resource.data enforcement and parent Master Gate
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidWorkspaceItem(incoming())
+          && incoming().ownerId == userId
+          && incoming().status == 'active'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidWorkspaceItem(incoming())
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().featureKey == existing().featureKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && (
+            // Action: Edit title or notes while active
+            (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'updatedAt'])) ||
+            // Action: Complete item (terminal transition)
+            (incoming().status == 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+      }
+    }
+  }
+}

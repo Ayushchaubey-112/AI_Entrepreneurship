@@ -1,5 +1,6 @@
 import { ArrowRight, BarChart3, Play, Rocket, TrendingUp } from "lucide-react";
 import brain from "@/assets/hero-brain.jpg";
+import { GoogleGIcon } from "@/components/GoogleLoginModal";
 
 const stats = [
   { v: "12K+", l: "Founders onboard" },
@@ -8,7 +9,12 @@ const stats = [
   { v: "24/7", l: "AI copilot" },
 ];
 
-export function Hero() {
+interface HeroProps {
+  isAuthenticated: boolean;
+  onPrimaryAction: () => void;
+}
+
+export function Hero({ isAuthenticated, onPrimaryAction }: HeroProps) {
   return (
     <section id="top" className="relative overflow-hidden pt-28 sm:pt-32">
       <div className="grid-bg pointer-events-none absolute inset-0" />
@@ -18,7 +24,6 @@ export function Hero() {
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-6">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-1.5 text-xs font-semibold text-violet-200">
-            <span className="relative h-2 w-2 rounded-full bg-emerald-400 pulse-ring" />
             #1 AI Platform for Entrepreneurs
           </span>
           <h1 className="mt-6 text-5xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
@@ -26,22 +31,42 @@ export function Hero() {
             <br />
             Scale <span className="text-gradient">Faster.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300">
             Nexora is the AI co-founder that validates your idea, automates your operations, and turns raw data into
             decisions — so you can launch a startup in days, not months.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a href="#cta" className="btn-primary inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white">
-              Get Started Free <ArrowRight size={18} />
-            </a>
-            <a href="#how" className="glass inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white transition hover:bg-white/10">
+            <button
+              type="button"
+              onClick={onPrimaryAction}
+              className="btn-primary inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl px-7 py-3.5 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#07061a]"
+            >
+              {isAuthenticated ? (
+                <>
+                  Open Features Hub <ArrowRight size={18} aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-white">
+                    <GoogleGIcon className="h-4 w-4" />
+                  </span>
+                  Continue with Google <ArrowRight size={18} aria-hidden="true" />
+                </>
+              )}
+            </button>
+            <a
+              href="#how"
+              className="glass inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            >
               <span className="grid h-6 w-6 place-items-center rounded-full bg-white/15">
-                <Play size={11} fill="currentColor" />
+                <Play size={11} fill="currentColor" aria-hidden="true" />
               </span>
               Watch Demo
             </a>
           </div>
-          <p className="mt-5 text-sm text-slate-500">No credit card required · 14-day free trial · Cancel anytime</p>
+          <p className="mt-5 text-sm text-slate-400">
+            Sign in securely with Google · Instant access to the Features workspace
+          </p>
         </div>
 
         <div className="relative mx-auto w-full max-w-xl">

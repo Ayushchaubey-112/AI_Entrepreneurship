@@ -20,6 +20,7 @@ import {
 import { Reveal, SectionHead } from "./Reveal";
 import { cn } from "@/utils/cn";
 import aiHead from "@/assets/ai-head.jpg";
+import { GoogleGIcon } from "@/components/GoogleLoginModal";
 
 /* ---------------- Trusted by ---------------- */
 const brands = ["Lumenly", "Quantix", "Vertexa", "Stacklo", "Orbitly", "Helixon", "Pulsar", "Novabase"];
@@ -91,7 +92,7 @@ const bullets = [
   "Weekly growth briefings with clear next actions",
 ];
 
-export function Showcase() {
+export function Showcase({ onAuthAction }: { onAuthAction?: () => void }) {
   return (
     <section className="py-16">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16">
@@ -131,9 +132,13 @@ export function Showcase() {
               </li>
             ))}
           </ul>
-          <a href="#cta" className="btn-primary mt-9 inline-flex items-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white">
-            <Zap size={18} /> Start building today
-          </a>
+          <button
+            type="button"
+            onClick={onAuthAction}
+            className="btn-primary mt-9 inline-flex min-h-[48px] items-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+          >
+            <Zap size={18} aria-hidden="true" /> Start building today
+          </button>
         </Reveal>
       </div>
     </section>
@@ -202,7 +207,7 @@ const plans = [
   },
 ];
 
-export function Pricing() {
+export function Pricing({ onAuthAction }: { onAuthAction?: () => void }) {
   const [yearly, setYearly] = useState(false);
   return (
     <section id="pricing" className="relative py-24">
@@ -217,9 +222,11 @@ export function Pricing() {
         <div className="mt-8 flex items-center justify-center gap-4 text-sm font-medium">
           <span className={yearly ? "text-slate-500" : "text-white"}>Monthly</span>
           <button
+            type="button"
             aria-label="Toggle yearly billing"
+            aria-pressed={yearly}
             onClick={() => setYearly(!yearly)}
-            className="relative h-7 w-14 rounded-full bg-gradient-to-r from-violet-600 to-blue-500"
+            className="relative h-7 w-14 rounded-full bg-gradient-to-r from-violet-600 to-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
             <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", yearly ? "left-8" : "left-1")} />
           </button>
@@ -249,7 +256,7 @@ export function Pricing() {
                   <h3 className="text-lg font-bold text-white">{p.name}</h3>
                   <p className="mt-1 text-sm text-slate-400">{p.desc}</p>
                   <p className="mt-6 flex items-end gap-1">
-                    <span className="text-5xl font-extrabold text-white">${price}</span>
+                    <span className="text-5xl font-extrabold text-white tabular-nums">${price}</span>
                     <span className="mb-1.5 text-sm text-slate-400">/month</span>
                   </p>
                   <ul className="mt-7 space-y-3.5">
@@ -259,15 +266,16 @@ export function Pricing() {
                       </li>
                     ))}
                   </ul>
-                  <a
-                    href="#cta"
+                  <button
+                    type="button"
+                    onClick={onAuthAction}
                     className={cn(
-                      "mt-8 block rounded-xl py-3 text-center font-semibold text-white transition",
+                      "mt-8 block min-h-[46px] w-full rounded-xl py-3 text-center font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400",
                       p.popular ? "btn-primary" : "border border-violet-500/40 hover:bg-violet-500/10"
                     )}
                   >
                     Get Started
-                  </a>
+                  </button>
                 </div>
               </Reveal>
             );
@@ -386,9 +394,13 @@ export function FAQ() {
 }
 
 /* ---------------- CTA ---------------- */
-export function CTA() {
-  const [email, setEmail] = useState("");
-  const [done, setDone] = useState(false);
+export function CTA({
+  isAuthenticated,
+  onAuthAction,
+}: {
+  isAuthenticated?: boolean;
+  onAuthAction?: () => void;
+}) {
   return (
     <section id="cta" className="px-5 py-16 sm:px-8">
       <Reveal>
@@ -396,38 +408,30 @@ export function CTA() {
           <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
           <div className="absolute -bottom-24 -right-10 h-72 w-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
           <div className="relative">
-            <Rocket className="mx-auto mb-5 text-white" size={38} />
+            <Rocket className="mx-auto mb-5 text-white" size={38} aria-hidden="true" />
             <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
               Ready to build your AI-powered startup?
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-lg text-white/80">
-              Join 12,000+ founders already scaling faster with Nexora. Start your free 14-day trial today.
+            <p className="mx-auto mt-4 max-w-xl text-lg text-white/85">
+              Join 12,000+ founders already scaling faster with Nexora. Sign in with Google to jump straight into the
+              Features workspace.
             </p>
-            {done ? (
-              <p className="mx-auto mt-8 inline-flex items-center gap-2 rounded-xl bg-white/15 px-6 py-3.5 font-semibold text-white">
-                <Check size={18} /> You're on the list! Check your inbox.
-              </p>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (email) setDone(true);
-                }}
-                className="mx-auto mt-8 flex max-w-md flex-col gap-3 sm:flex-row"
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                onClick={onAuthAction}
+                className="inline-flex min-h-[50px] items-center justify-center gap-3 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-slate-900 shadow-xl transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-600"
               >
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your work email"
-                  className="flex-1 rounded-xl border border-white/20 bg-white/10 px-5 py-3.5 text-white outline-none placeholder:text-white/60 focus:border-white/60"
-                />
-                <button className="rounded-xl bg-white px-6 py-3.5 font-bold text-indigo-700 transition hover:bg-slate-100">
-                  Get Started
-                </button>
-              </form>
-            )}
+                {isAuthenticated ? (
+                  <span>Open Nexora Features Hub</span>
+                ) : (
+                  <>
+                    <GoogleGIcon className="h-5 w-5 shrink-0" />
+                    <span>Continue with Google</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </Reveal>
